@@ -55,7 +55,7 @@ class KNum:
     return NotImplemented
 
   def __repr__(self) -> str:
-    return f"Distance: {self._r}, Angle: {self._t}"
+    return f"KNum{self._r}, {self._t}"
 
 
     
