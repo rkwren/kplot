@@ -127,10 +127,16 @@ def _power_label(base: float, k: int) -> str:
     return f"${base:g}$" if k > 0 else f"$\\frac{{1}}{{{base:g}}}$"
 
 
+def _to_knum(value) -> KNum:
+    # pos real values are the e-ray: 2 -> 2e
+    return value if isinstance(value, KNum) else KNum(float(value), 0)
+
 def _evaluate(f: Callable[[np.ndarray], np.ndarray], Z: np.ndarray) -> np.ndarray:
     # always pass a flat vector, makes it easier for f(); broadcast so that functions
     # returning a scalar (constants) work, too
-    fz = np.asarray(f(Z.ravel()))
+    fz = np.asarray(f(Z.ravel()), dtype=object) #object type needed to handle non-numpy KNum
+    convert_all_fz = np.frompyfunc(_to_knum, 1, 1)
+    fz = convert_all_fz(fz)
     return np.broadcast_to(fz, (Z.size,)).reshape(Z.shape)
 
 
