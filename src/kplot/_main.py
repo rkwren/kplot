@@ -224,8 +224,8 @@ def plot(
     """Domain coloring plot of f: hue shows arg f, lightness shows |f|.
 
     f: Function to plot; gets a 1D array of complex values.
-    radius: Radius to evaluate around.
-    steps (int, int): Number of steps radially and angularly.
+    xspec (float, float, int): The range of x to evaluate around in the graph and the number of steps to evaluate.
+    yspec (float, float, int): The range of y to evaluate around in the graph and the number of steps to evaluate.
     num_arg_steps: Quantize the argument: number of hues per full turn, with edges at
         arg = k * 2 * pi / num_arg_steps. 0 (default): no quantization.
     abs_step_factor: Quantize the absolute value: a new lightness step each time |f|
