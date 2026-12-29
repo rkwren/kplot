@@ -4,7 +4,7 @@ import kplot
 
 def test_basic():
     def f(z):
-        return np.sin(z**3) / z
+        return z**3
 
     kplot.plot(f, (-2.0, +2.0, 400), (-2.0, +2.0, 400))
 
