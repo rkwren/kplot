@@ -1,5 +1,7 @@
-from math import isnan, nan, pi, sin, cos, sqrt, atan2, isclose
+from math import inf, isfinite, isinf, isnan, nan, pi, sin, cos, sqrt, atan2, isclose
 from typing import Self
+
+import numpy as np
 
 
 class KNum:
@@ -31,7 +33,6 @@ class KNum:
     self._t = t % (3*pi)
     self._r = r
 
-
   def __eq__(self, other: Self) -> bool:
     if isnan(self._r):
       return isnan(other._r)
@@ -57,9 +58,9 @@ class KNum:
 
   def __truediv__(self, other) -> Self:
     if isinstance(other, int) or isinstance(other, float):
-      return KNum(self._r / other, self._t)
+      return KNum(np.divide(self._r, other), self._t)
     if isinstance(other, KNum):
-      return KNum(self._r / other._r, self._t - other._t)
+      return KNum(np.divide(self._r, other._r), self._t - other._t)
     return NotImplemented
   
 
@@ -110,9 +111,19 @@ class KNum:
       return ray
     return f"{self._r:g}{ray}"
 
+  def isinf(self) -> bool:
+    return isinf(self._r)
+
+  def isnan(self) -> bool:
+    return isnan(self._r)
+
+  def isfinite(self) -> bool:
+    return isfinite(self._r)
+
 # Constants
 ZERO = KNum(0, 0)
 NAN = KNum(nan, 0)
+INF = KNum(inf, 0)
 e = KNum(1, 0)
 η = KNum(1, pi/3)
 j = KNum(1, pi/2)
@@ -125,3 +136,6 @@ p = KNum(1, pi * 2)
 pη = KNum(1, pi * 7/3) 
 jp = KNum(1, pi * 5/2) 
 pμ = KNum(1, pi * 8/3) 
+
+# Constructor for numpy uses
+KNUM_NP_INIT = np.frompyfunc(KNum, 2, 1)

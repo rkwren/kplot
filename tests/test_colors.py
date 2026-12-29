@@ -2,7 +2,7 @@ import numpy as np
 
 import kplot
 from kplot._colors import lightness_r, srgb1_grey
-from kplot._knum import NAN, KNum, ZERO, e, jq
+from kplot._knum import KNUM_NP_INIT, NAN, KNum, ZERO, e, jq
 
 R = 10.0 ** np.linspace(-30, 30, 241)
 
@@ -28,7 +28,7 @@ def test_scale_abs_inv():
 def test_black_and_white_reserved():
     # 0 and infinity are exactly black and white; no other double precision number is
     # (in 8-bit sRGB)
-    phi = np.frompyfunc(KNum, 2, 1)(np.ones(64), np.linspace(0, 3*np.pi, 64, endpoint=False))
+    phi = KNUM_NP_INIT(np.ones(64), np.linspace(0, 3*np.pi, 64, endpoint=False))
     assert np.all(kplot.get_srgb1(np.array([ZERO])) == 0.0)
     assert np.all(np.round(255 * kplot.get_srgb1(np.array([KNum(np.inf, 0)]))) == 255)
     for r in 10.0 ** np.arange(-320.0, 309.0, 4):
@@ -63,7 +63,7 @@ def _luminance(srgb1):
 def test_equal_luminance():
     # at any |f|, all hues have the luminance of the grey of that lightness; this keeps
     # zeros and poles on the real axis from appearing shifted toward one side
-    phi = np.frompyfunc(KNum, 2, 1)(np.ones(64), np.linspace(0, 3*np.pi, 64, endpoint=False))
+    phi = KNUM_NP_INIT(np.ones(64), np.linspace(0, 3*np.pi, 64, endpoint=False))
     for r in 10.0 ** np.arange(-20.0, 21.0, 0.5):
         y = _luminance(kplot.get_srgb1(r * phi))
         y_grey = _luminance(kplot.get_srgb1(r * phi, saturation_adjustment=0))

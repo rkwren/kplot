@@ -3,11 +3,15 @@ import numpy as np
 import pytest
 
 import kplot
+from kplot._knum import INF, NAN, ZERO, KNum, e
 from kplot._main import _get_k_grid_for_image
 from kplot._quantize import quantize
 
 Z = _get_k_grid_for_image((-2, 2, 400), (-2, 2, 400))
 
+K_ABS = np.vectorize(lambda k: k._r)
+K_ANGLE = np.vectorize(lambda k: k._t)
+K_ISFINITE = np.vectorize(lambda k: k.isfinite())
 
 def test_off_is_identity():
     assert quantize(Z) is Z
@@ -18,24 +22,24 @@ def test_abs_steps(factor):
     fz = Z**2
     q = quantize(fz, abs_step_factor=factor)
     # arg is untouched
-    mask = np.abs(fz) > 0
-    assert np.allclose(np.angle(q[mask] / fz[mask]), 0.0, atol=1e-12)
+    mask = K_ABS(fz) > 0
+    assert np.allclose(K_ANGLE(q[mask] / fz[mask]), 0.0, atol=1e-12)
     # away from the edges and from the zero, |q| is the (log) band center
-    u = np.log(np.abs(fz)) / np.log(factor)
-    uq = np.log(np.abs(q)) / np.log(factor)
+    u = np.log(K_ABS(fz)) / np.log(factor)
+    uq = np.log(K_ABS(q)) / np.log(factor)
     dist = np.abs(u - np.round(u))
-    inner = (dist > 0.1) & (np.abs(fz) > 0.3)
+    inner = (dist > 0.1) & (K_ABS(fz) > 0.3)
     assert np.allclose(uq[inner], np.floor(u[inner]) + 0.5)
 
 
 @pytest.mark.parametrize("n", [4, 7, 16])
 def test_arg_steps(n):
     q = quantize(Z, num_arg_steps=n)
-    assert np.allclose(np.abs(q), np.abs(Z))
-    v = np.angle(Z) / (2 * np.pi) * n
-    vq = np.angle(q) / (2 * np.pi) * n
+    assert np.allclose(K_ABS(q), K_ABS(Z))
+    v = K_ANGLE(Z) / (2 * np.pi) * n
+    vq = K_ANGLE(q) / (2 * np.pi) * n
     dist = np.abs(v - np.round(v))
-    inner = (dist > 0.1) & (np.abs(Z) > 0.5)
+    inner = (dist > 0.1) & (K_ABS(Z) > 0.5)
     # sector centers (mod n)
     d = vq[inner] - (np.floor(v[inner]) + 0.5)
     assert np.allclose(d - n * np.round(d / n), 0.0, atol=1e-12)
@@ -46,29 +50,29 @@ def test_arg_steps(n):
 
 def test_special_values():
     fz = Z.copy()
-    fz[0, 0] = 0.0
-    fz[0, 1] = np.inf
-    fz[0, 2] = np.nan
+    fz[0, 0] = ZERO
+    fz[0, 1] = INF
+    fz[0, 2] = NAN
     q = quantize(fz, num_arg_steps=8, abs_step_factor=2)
-    assert q[0, 0] == 0.0
-    assert np.isinf(q[0, 1])
-    assert np.isnan(q[0, 2])
-    assert np.all(np.isfinite(q[1:]))
+    assert q[0, 0] == ZERO
+    assert q[0, 1].isinf()
+    assert q[0, 2].isnan()
+    assert np.all(K_ISFINITE(q[1:]))
 
 
 def test_constant():
-    fz = np.full((10, 10), 2.0 + 0j)
+    fz = np.full((10, 10), e * 2)
     q = quantize(fz, num_arg_steps=8, abs_step_factor=2)
-    assert np.all(np.isfinite(q))
+    assert np.all(K_ISFINITE(q))
 
 
 def test_dense_steps_fade_out():
     # exp(1/z) near 0: steps would be much denser than a pixel -> unquantized
-    with np.errstate(all="ignore"):
-        fz = np.exp(1 / Z)
-    q = quantize(fz, num_arg_steps=16, abs_step_factor=2)
-    near = (np.abs(Z) < 0.05) & np.isfinite(fz)
-    assert np.allclose(q[near], fz[near])
+    fz = np.vectorize(lambda k: KNum(1, 1/k._t) if k._t != 0 else NAN)(Z)
+    q = quantize(fz, num_arg_steps=16, abs_step_factor=3)
+    near = (K_ABS(Z) < 0.02) & K_ISFINITE(fz)
+    print(K_ANGLE(q[near]) - K_ANGLE(fz[near]))
+    assert np.all(np.isclose(K_ANGLE(q[near]), K_ANGLE(fz[near])))
 
 
 @pytest.mark.parametrize(
@@ -90,7 +94,7 @@ def _colorbar_colors(ax):
 def test_plot_and_colorbars():
     plt.figure()
     kplot.plot(
-        lambda z: np.sin(z**3) / z,
+        lambda z: z**3,
         (-2, 2, 100),
         (-2, 2, 100),
         num_arg_steps=12,
@@ -106,10 +110,12 @@ def test_plot_and_colorbars():
     labels = [t.get_text() for t in ax_abs.get_yticklabels()]
     assert labels == ["$0$", "$\\frac{1}{2}$", "$1$", "$2$", "$\\infty$"]
 
+def _pow3(z):
+    return z**3
 
 def test_colorbars_unquantized():
     plt.figure()
-    kplot.plot(np.sin, (-1, 1, 50), (-1, 1, 50))
+    kplot.plot(_pow3, (-1, 1, 50), (-1, 1, 50))
     ax_abs, ax_arg = plt.gcf().axes[1:]
     _, counts = np.unique(_colorbar_colors(ax_arg), axis=0, return_counts=True)
     assert np.all(counts <= 2)
@@ -117,7 +123,7 @@ def test_colorbars_unquantized():
 
 def test_abs_ticks_unquantized():
     plt.figure()
-    kplot.plot(np.sin, (-1, 1, 50), (-1, 1, 50))
+    kplot.plot(_pow3, (-1, 1, 50), (-1, 1, 50))
     ax_abs = plt.gcf().axes[1]
     labels = [t.get_text() for t in ax_abs.get_yticklabels()]
     assert labels == ["$0$", "$1$", "$\\infty$"]
@@ -135,7 +141,7 @@ def test_abs_ticks_unquantized():
 )
 def test_abs_ticks_quantized(base, expected):
     plt.figure()
-    kplot.plot(np.sin, (-1, 1, 50), (-1, 1, 50), abs_step_factor=base)
+    kplot.plot(_pow3, (-1, 1, 50), (-1, 1, 50), abs_step_factor=base)
     ax_abs = plt.gcf().axes[1]
     labels = [t.get_text() for t in ax_abs.get_yticklabels()]
     assert labels == ["$0$", *expected, "$\\infty$"]

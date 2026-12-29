@@ -22,12 +22,19 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import ArrayLike
 
-from kplot._knum import KNum
+from kplot._knum import KNUM_NP_INIT, NAN, ZERO
 
 # Quantization is fully applied where a step is wider than 1 / _FADE[0] pixels and
 # fully off where it is narrower than 1 / _FADE[1] pixels.
 _FADE = (0.15, 0.45)
 
+# Lower bound for the gradient (in steps per pixel) in the antialiasing. Functions that
+# are constant on a step edge up to round-off, e.g., |z / abs(z)| = 1, have gradients of
+# the size of the round-off; without the bound, it'd be blown up to full steps.
+_MIN_GRADIENT = 1.0e-6
+
+_K_ANGLE = np.vectorize(lambda k: k._t, otypes=[float])
+_K_ABS = np.vectorize(lambda k: k._r, otypes=[float])
 
 def _max_abs_neighbor_diff(d: np.ndarray, axis: int) -> np.ndarray:
     # differences between neighbors along axis, assigned to both adjacent pixels
@@ -69,11 +76,12 @@ def _fade(dx: np.ndarray) -> np.ndarray:
 def _soft_stair(x: np.ndarray, dx: np.ndarray) -> np.ndarray:
     """x in (n, n + 1) -> n + 1/2; the step at integer n is linear over one pixel,
     and it fades out where the steps get too narrow."""
+    dx = np.maximum(dx, _MIN_GRADIENT)
     n = np.round(x)
     with np.errstate(divide="ignore", invalid="ignore"):
         stair = n + np.clip((x - n) / dx, -0.5, 0.5)
         out = x + (stair - x) * _fade(dx)
-    # non-finite input (0, inf, nan) or a vanishing gradient exactly on a step
+    # non-finite input (0, inf, nan)
     return np.where(np.isfinite(out), out, x)
 
 
@@ -87,29 +95,57 @@ def quantize(
         raise ValueError(f"Expected a 2D array, got shape {fz.shape}.")
     if not num_arg_steps and not abs_step_factor:
         return fz
+    du, dv = _gradients(fz, num_arg_steps, abs_step_factor)
+    return _quantize_values(fz, du, dv, num_arg_steps, abs_step_factor)
 
+
+def _gradients(
+    fz: np.ndarray, num_arg_steps: int, abs_step_factor: float
+) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """Screen-space gradients (steps per pixel) of the abs and arg step functions on
+    the 2D pixel grid fz; None where that quantization is off."""
+    du = dv = None
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
-        angle = np.vectorize(lambda k: k._t)(fz)
-        absval = np.vectorize(lambda k: k._r)(fz)
+        if abs_step_factor:
+            u = np.log(_K_ABS(fz)) / np.log(abs_step_factor)
+            du = _grad_mag(_axis_diffs(lambda a: np.diff(a, axis=0), u), u.shape)
+        if num_arg_steps:
+            # angle differences via quotients: no jumps at the branch cut
+            dv = (
+                num_arg_steps
+                / (2 * np.pi)
+                * _grad_mag(
+                    _axis_diffs(lambda a: _K_ANGLE(a[1:] / a[:-1]), fz), fz.shape
+                )
+            )
+    return du, dv
+
+
+def _quantize_values(
+    fz: np.ndarray,
+    du: np.ndarray | None,
+    dv: np.ndarray | None,
+    num_arg_steps: int,
+    abs_step_factor: float,
+) -> np.ndarray:
+    """Quantize the values fz (any shape), given the gradients du, dv (broadcastable
+    to fz) of the pixels they belong to."""
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        absval = _K_ABS(fz)
+        angle = _K_ANGLE(fz)
 
         if abs_step_factor:
             u = np.log(absval) / np.log(abs_step_factor)
-            du = _grad_mag(_axis_diffs(lambda a: np.diff(a, axis=0), u), u.shape)
             absval = abs_step_factor ** _soft_stair(u, du)
 
         if num_arg_steps:
             scale = num_arg_steps / (2 * np.pi)
-            v = angle * scale
-            # angle differences via quotients: no jumps at the branch cut
-            dv = scale * _grad_mag(
-                _axis_diffs(lambda a: np.angle(a[1:] / a[:-1]), fz), fz.shape
-            )
-            angle = _soft_stair(v, dv) / scale
+            angle = _soft_stair(angle * scale, dv) / scale
 
-        out = KNum(absval, angle)
+        out = KNUM_NP_INIT(absval, angle)
 
     # keep exact zeros, infinities, nans as they are
-    return np.where(np.isfinite(out), out, fz)
+    return np.where(np.isfinite(_K_ABS(out)), out, fz)
 
 
 def _check(num_arg_steps: int, abs_step_factor: float) -> None:

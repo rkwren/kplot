@@ -8,7 +8,7 @@ import numpy as np
 from matplotlib import cm, colors
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 
-from ._knum import KNum
+from ._knum import KNUM_NP_INIT, KNum
 from ._colors import get_srgb1, scale_abs_inv, scale_log_abs
 from ._quantize import _check, quantize
 
@@ -29,7 +29,7 @@ def _get_k_grid_for_image(
     R = np.hypot(X, Y)
     A = np.arctan2(Y, X) % (2 * np.pi) * (3/2)
 
-    return np.frompyfunc(KNum, 2, 1)(R, A)
+    return KNUM_NP_INIT(R, A)
 
 
 def _plot_colors(
@@ -67,7 +67,7 @@ _COLORBAR_SAMPLES = 512
 def _add_colorbar_arg(cax, saturation_adjustment: float, num_arg_steps: int = 0):
     # arg colorbar
     # create new colormap
-    z = np.frompyfunc(KNum, 2, 1)(np.ones(_COLORBAR_SAMPLES), np.linspace(0, 3*np.pi, _COLORBAR_SAMPLES))
+    z = KNUM_NP_INIT(np.ones(_COLORBAR_SAMPLES), np.linspace(0, 3*np.pi, _COLORBAR_SAMPLES))
     z = quantize(z[:, None], num_arg_steps=num_arg_steps)[:, 0]
     rgb_vals = get_srgb1(
         z,
