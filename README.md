@@ -13,9 +13,8 @@ Hopefully the rest should be self-explanatory...
 
 ### TODOs
 - [ ] Add in string representations of KNums
-- [ ] Refactor to remove certain dead/broken code
+- [x] Refactor to remove certain dead/broken code
+- [ ] Add better documentation
 - [ ] Fix known bugs
   - [x] Angle for some reason goes clockwise instead of counterclockwise
-  - [ ] Quantization is just completely broken
-  - [ ] A lot of hacks are being used to hold this thing together
-  - [ ] Documentation is not updated
+  - [x] Quantization is just completely broken
