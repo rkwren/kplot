@@ -2,6 +2,7 @@ import numpy as np
 
 import kplot
 from kplot._colors import lightness_r, srgb1_grey
+from kplot._knum import NAN, KNum, ZERO, e, jq
 
 R = 10.0 ** np.linspace(-30, 30, 241)
 
@@ -27,9 +28,9 @@ def test_scale_abs_inv():
 def test_black_and_white_reserved():
     # 0 and infinity are exactly black and white; no other double precision number is
     # (in 8-bit sRGB)
-    phi = np.exp(1j * np.linspace(-np.pi, np.pi, 64, endpoint=False))
-    assert np.all(kplot.get_srgb1(np.array([0.0])) == 0.0)
-    assert np.all(np.round(255 * kplot.get_srgb1(np.array([np.inf]))) == 255)
+    phi = np.frompyfunc(KNum, 2, 1)(np.ones(64), np.linspace(0, 3*np.pi, 64, endpoint=False))
+    assert np.all(kplot.get_srgb1(np.array([ZERO])) == 0.0)
+    assert np.all(np.round(255 * kplot.get_srgb1(np.array([KNum(np.inf, 0)]))) == 255)
     for r in 10.0 ** np.arange(-320.0, 309.0, 4):
         rgb = np.round(255 * kplot.get_srgb1(r * phi))
         assert not np.any(np.all(rgb == 0, axis=-1))
@@ -37,18 +38,18 @@ def test_black_and_white_reserved():
 
 
 def test_nan():
-    assert np.all(np.isnan(kplot.get_srgb1(np.array([np.nan + 0j]))))
+    assert np.all(np.isnan(kplot.get_srgb1(np.array([NAN]))))
 
 
 def test_red_at_one():
-    r, g, b = kplot.get_srgb1(np.array([1.0 + 0j]))[0]
+    r, g, b = kplot.get_srgb1(np.array([e]))[0]
     assert r > g and r > b
 
 
 def test_conventional_direction():
     # red -> yellow -> green -> cyan -> blue -> magenta when going counterclockwise
-    rgb = kplot.get_srgb1(np.array([1, 1j, -1, -1j]))
-    one, i, minus_one, minus_i = rgb
+    rgb = kplot.get_srgb1(np.array([KNum(1, 3 * np.pi/4), jq, KNum(1, 9 * np.pi/4)]))
+    i, minus_one, minus_i = rgb
     assert i[1] > i[2]  # +i: yellowish (more green than blue)
     assert minus_one[0] < minus_one[1] and minus_one[0] < minus_one[2]  # -1: cyan
     assert minus_i[2] > minus_i[1]  # -i: blue-violet
@@ -62,7 +63,7 @@ def _luminance(srgb1):
 def test_equal_luminance():
     # at any |f|, all hues have the luminance of the grey of that lightness; this keeps
     # zeros and poles on the real axis from appearing shifted toward one side
-    phi = np.exp(1j * np.linspace(-np.pi, np.pi, 360, endpoint=False))
+    phi = np.frompyfunc(KNum, 2, 1)(np.ones(64), np.linspace(0, 3*np.pi, 64, endpoint=False))
     for r in 10.0 ** np.arange(-20.0, 21.0, 0.5):
         y = _luminance(kplot.get_srgb1(r * phi))
         y_grey = _luminance(kplot.get_srgb1(r * phi, saturation_adjustment=0))
@@ -71,7 +72,7 @@ def test_equal_luminance():
 
 def test_grey_colorbar_is_grey():
     s = np.linspace(0, 1, 11)
-    rgb = kplot.get_srgb1(np.ones(11), abs_scaling=lambda _: s, saturation_adjustment=0)
+    rgb = kplot.get_srgb1(np.ones(11), abs_scaling=lambda _: s, saturation_adjustment=0, is_knum=False)
     assert np.allclose(rgb[:, 0], rgb[:, 1], atol=1e-3)
     assert np.allclose(rgb[:, 1], rgb[:, 2], atol=1e-3)
     assert np.allclose(rgb[:, 1], srgb1_grey(lightness_r(s)), atol=1e-3)
@@ -80,5 +81,5 @@ def test_grey_colorbar_is_grey():
 def test_constant_function():
     import matplotlib.pyplot as plt
 
-    kplot.plot(lambda z: 2.0, (-1, 1), (-1, 1))
+    kplot.plot(lambda z: 2*e, (-1, 1, 500), (-1, 1, 500))
     plt.gcf().canvas.draw()

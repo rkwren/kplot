@@ -135,11 +135,11 @@ def _get_points_of_intersection(slope: float, xspec: Tuple[float, float], yspec:
 
     output = [None, None, None, None]
 
-    if xmin < top_intercept < xmax:
+    if xmin <= top_intercept <= xmax:
         output[0] = (top_intercept, ymax)
     if ymin <= right_intercept <= ymax:
         output[1] = (xmax, right_intercept)
-    if xmin <= bottom_intercept <= xmax:
+    if xmin < bottom_intercept < xmax:
         output[2] = (bottom_intercept, ymin)
     if ymin < left_intercept < ymax:
         output[3] = (xmin, left_intercept)
@@ -171,7 +171,6 @@ def _add_axis_lines(ax, xspec: Tuple[float, float, int], yspec: Tuple[float, flo
     for (slope, xbound, ybound) in specs:
         points = _get_points_of_intersection(slope, xbound, ybound)
         if any(points):
-            print(points)
             # Bottom or right intersection point, should only be one of the two
             bottom = points[1] or points[2]
             # Top or left intersection point, should only be one of the two

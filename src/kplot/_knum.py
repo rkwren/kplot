@@ -1,4 +1,4 @@
-from math import pi, sin, cos, sqrt, atan2, isclose
+from math import isnan, nan, pi, sin, cos, sqrt, atan2, isclose
 from typing import Self
 
 
@@ -33,6 +33,9 @@ class KNum:
 
 
   def __eq__(self, other: Self) -> bool:
+    if isnan(self._r):
+      return isnan(other._r)
+    
     if isclose(self._r, 0):
       return isclose(other._r, 0)
 
@@ -109,6 +112,7 @@ class KNum:
 
 # Constants
 ZERO = KNum(0, 0)
+NAN = KNum(nan, 0)
 e = KNum(1, 0)
 η = KNum(1, pi/3)
 j = KNum(1, pi/2)
