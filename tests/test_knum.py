@@ -1,5 +1,6 @@
 from math import pi
 import pytest
+import numpy as np
 from kplot._knum import KNum, e, q, p, j
 
 
@@ -16,13 +17,18 @@ def test_division():
     assert close(e / q, p)
     assert close(q / 2, KNum(0.5, pi))
 
-
+# update div tests to use new np handling
 def test_division_by_zero():
-    with pytest.raises(ZeroDivisionError):
-        q / 0
-    with pytest.raises(ZeroDivisionError):
-        q / KNum(0, 0)
+    with np.errstate(divide="raise", invalid="raise"):
+        with pytest.raises(FloatingPointError):
+            q / 0
+        with pytest.raises(FloatingPointError):
+            q / KNum(0, 0)
 
+def test_division_by_zero_inf():
+    with np.errstate(divide="ignore"):
+        assert (q / 0).isinf()
+        assert (q / KNum(0, 0)).isinf()
 
 def test_repr():
     assert repr(KNum(2, pi / 2)) == "2j"
