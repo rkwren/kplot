@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Callable, Tuple
+from typing import Callable, List, Tuple
 from math import pi
 
 import matplotlib.pyplot as plt
@@ -12,17 +12,18 @@ from ._knum import KNum
 from ._colors import get_srgb1, scale_abs_inv, scale_log_abs
 from ._quantize import _check, quantize
 
-
 def _get_k_grid_for_image(
-    radius: float, steps: Tuple[int, int]
+    xspec: Tuple[float, float, int], yspec: Tuple[float, float, int]
 ) -> np.ndarray:
-    radsteps, angsteps = steps
-    assert radius > 0
-    assert radsteps > 0
-    assert angsteps > 0
+    xmin, xmax, nx = xspec
+    ymin, ymax, ny = yspec
+    assert xmin < xmax
+    assert ymin < ymax
 
-    x = np.linspace(-radius, radius, radsteps)
-    y = np.linspace(radius, -radius, radsteps)
+    hx = (xmax - xmin) / nx
+    x = np.linspace(xmin + hx / 2, xmax - hx / 2, nx)
+    hy = (ymax - ymin) / ny
+    y = np.linspace(ymin + hy / 2, ymax - hy / 2, ny)
     X, Y = np.meshgrid(x, y)
 
     R = np.hypot(X, Y)
@@ -33,7 +34,8 @@ def _get_k_grid_for_image(
 
 def _plot_colors(
     fz,
-    extent,
+    xspec: Tuple[float, float, int],
+    yspec: Tuple[float, float, int],
     saturation_adjustment: float = 1.28,
 ):
     rgb_vals = get_srgb1(
@@ -48,11 +50,11 @@ def _plot_colors(
 
     plt.imshow(
         rgb_vals,
-        extent=(-extent, extent, -extent, extent),
+        extent=(xspec[0], xspec[1], yspec[0], yspec[1]),
         # Don't use "nearest" interpolation, it creates color blocking artifacts:
         # <https://github.com/matplotlib/matplotlib/issues/21499>
         # interpolation="nearest",
-        origin="upper",
+        origin="lower",
         aspect="equal",
     )
 
@@ -116,6 +118,73 @@ def _add_colorbar_abs(cax, abs_step_factor: float = 0):
         labels = ["$1$"]
     cb0.set_ticklabels(["$0$", *labels, "$\\infty$"])
 
+type _IntersectPoint = Tuple[float, float] | None
+
+def _get_points_of_intersection(slope: float, xspec: Tuple[float, float], yspec: Tuple[float, float]) -> List[_IntersectPoint, _IntersectPoint, _IntersectPoint, _IntersectPoint]:
+    """
+    Gets the points of intersection between a box given the specifications and a line with slope mx+b.
+
+    The return value is given as a tuple of top, right, bottom, and left points, with them being None if they do not intersect.
+    """
+    xmin, xmax = xspec
+    ymin, ymax = yspec
+    bottom_intercept = ymin/slope
+    left_intercept = xmin*slope
+    top_intercept = ymax/slope
+    right_intercept = xmax*slope
+
+    output = [None, None, None, None]
+
+    if xmin < top_intercept < xmax:
+        output[0] = (top_intercept, ymax)
+    if ymin <= right_intercept <= ymax:
+        output[1] = (xmax, right_intercept)
+    if xmin <= bottom_intercept <= xmax:
+        output[2] = (bottom_intercept, ymin)
+    if ymin < left_intercept < ymax:
+        output[3] = (xmin, left_intercept)
+
+    return output
+
+def _add_axis_lines(ax, xspec: Tuple[float, float, int], yspec: Tuple[float, float, int]):
+    # This is the slope of both of the q and p lines
+    SQRT_3 = 1.7320508
+
+    xmin, xmax, _ = xspec
+    ymin, ymax, _ = yspec
+    # e line
+    if ymin < 0 and ymax > 0:
+        ax.plot(
+            [min(max(xmin, 0), xmax), xmax],
+            [0, 0],
+            color="grey",
+            alpha=0.45,  
+            linewidth=1,
+            zorder=10,   
+        )
+
+    # q and p lines
+    specs = (
+        (-SQRT_3, (xmin, min(0, xmax)), (max(0, ymin), ymax)), # The slope for q is -SQRT_3 and it is only in the 2nd quad
+        (SQRT_3, (xmin, min(0, xmax)), (ymin, min(0, ymax))) # The slope for p is SQRT_3 and it is only in the 3rd quad
+    )
+    for (slope, xbound, ybound) in specs:
+        points = _get_points_of_intersection(slope, xbound, ybound)
+        if any(points):
+            print(points)
+            # Bottom or right intersection point, should only be one of the two
+            bottom = points[1] or points[2]
+            # Top or left intersection point, should only be one of the two
+            top = points[0] or points[3]
+            ax.plot(
+                [bottom[0], top[0]],
+                [bottom[1], top[1]],
+                color="grey",
+                alpha=0.45,  
+                linewidth=1,
+                zorder=10,   
+            )
+    
 
 def _power_label(base: float, k: int) -> str:
     """base**k for k in {-1, 0, 1}, e.g., 1/2, 1, 2, or 10^{-10}, 1, 10^{10}."""
@@ -142,8 +211,8 @@ def _evaluate(f: Callable[[np.ndarray], np.ndarray], Z: np.ndarray) -> np.ndarra
 
 def plot(
     f: Callable[[np.ndarray], np.ndarray],
-    radius: float,
-    steps: Tuple[int, int],
+    xspec: Tuple[float, float, int],
+    yspec: Tuple[float, float, int],
     *,
     num_arg_steps: int = 0,
     abs_step_factor: float = 0,
@@ -155,8 +224,8 @@ def plot(
     """Domain coloring plot of f: hue shows arg f, lightness shows |f|.
 
     f: Function to plot; gets a 1D array of complex values.
-    radius: Radius to evaluate around.
-    steps (int, int): Number of steps radially and angularly.
+    xspec (float, float, int): The range of x to evaluate around in the graph and the number of steps to evaluate.
+    yspec (float, float, int): The range of y to evaluate around in the graph and the number of steps to evaluate.
     num_arg_steps: Quantize the argument: number of hues per full turn, with edges at
         arg = k * 2 * pi / num_arg_steps. 0 (default): no quantization.
     abs_step_factor: Quantize the absolute value: a new lightness step each time |f|
@@ -167,11 +236,12 @@ def plot(
     add_axes_rays: Add rays for e, p, and q.
     saturation_adjustment: Chroma of the colors; 0 gives a grey image.
     """
-    Z = _get_k_grid_for_image(radius, steps)
+    Z = _get_k_grid_for_image(xspec, yspec)
     return _plot(
         Z,
         _evaluate(f, Z),
-        radius,
+        xspec,
+        yspec,
         num_arg_steps=num_arg_steps,
         abs_step_factor=abs_step_factor,
         add_colorbars=add_colorbars,
@@ -184,7 +254,8 @@ def plot(
 def _plot(
     Z: np.ndarray,
     fz: np.ndarray,
-    extent: float,
+    xspec: Tuple[float, float, int],
+    yspec: Tuple[float, float, int],
     *,
     num_arg_steps: int = 0,
     abs_step_factor: float = 0,
@@ -198,7 +269,8 @@ def _plot(
 
     _plot_colors(
         quantize(fz, num_arg_steps=num_arg_steps, abs_step_factor=abs_step_factor),
-        extent,
+        xspec,
+        yspec,
         saturation_adjustment=saturation_adjustment,
     )
 
@@ -219,15 +291,6 @@ def _plot(
         _add_colorbar_arg(cax, saturation_adjustment, num_arg_steps)
 
     if add_axes_rays:
-        for theta in (0, 2 * np.pi / 3, 4 * np.pi / 3):
-            line_len = (extent / np.cos(np.pi / 6)) if theta != 0 else extent
-            ax.plot(
-                [0, line_len * np.cos(theta)],
-                [0, line_len * np.sin(theta)],
-                color="grey",
-                alpha=0.45,  
-                linewidth=1,
-                zorder=10,   
-            )
+        _add_axis_lines(ax, xspec, yspec)
     
     return plt
