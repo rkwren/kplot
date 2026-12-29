@@ -3,7 +3,6 @@ from typing import Self
 
 
 class KNum:
-
   RAYS = {
     0: "e",
     1/3: "η",
@@ -21,8 +20,10 @@ class KNum:
   }
 
   def __init__(self, r: float, t: float) -> Self:
-    """
+    """Represents a number of the K manifold in polar coordinates.
 
+    r: The radius. How far the number is from the origin. If this is negative, it is changed to be positive and 1.5π is added to the angle.
+    t: The angle. How far counterclockwise from the e line is the number. Modulo between 0 and 3π
     """
     if r < 0:
       r *= -1
@@ -32,16 +33,16 @@ class KNum:
 
 
   def __eq__(self, other: Self) -> bool:
-    if self._r == 0:
-      return other._r == 0
+    if isclose(self._r, 0):
+      return isclose(other._r, 0)
 
-    return self._r == other._r and self._t == other._t
+    return isclose(self._r, other._r) and isclose(self._t, other._t)
 
 
   def __mul__(self, other) -> Self:
-    if type(other) == int or type(other) == float:
+    if isinstance(other, int) or isinstance(other, float):
       return KNum(self._r * other, self._t)
-    if type(other) == KNum:
+    if isinstance(other, KNum):
       return KNum(self._r * other._r, self._t + other._t)
     return NotImplemented
 
@@ -52,15 +53,15 @@ class KNum:
 
 
   def __truediv__(self, other) -> Self:
-    if type(other) == int or type(other) == float:
+    if isinstance(other, int) or isinstance(other, float):
       return KNum(self._r / other, self._t)
-    if type(other) == KNum:
+    if isinstance(other, KNum):
       return KNum(self._r / other._r, self._t - other._t)
     return NotImplemented
   
 
   def __pow__(self, other) -> Self:
-    if type(other) == int or type(other) == float:
+    if isinstance(other, int) or isinstance(other, float):
       return KNum(self._r ** other, self._t * other)
     return NotImplemented
 
@@ -75,9 +76,9 @@ class KNum:
 
 
   def __add__(self, other) -> Self:
-    if type(other) == int or type(other) == float:  # handle unspecified values as e-ray
+    if isinstance(other, int) or isinstance(other, float):  # handle unspecified values as e-ray
       return self + KNum(other, 0)
-    if type(other) == KNum:
+    if isinstance(other, KNum):
       diff = self._angle_dif(other)
       if abs(diff) < pi:
         # Convert other to a point relative to self, and then add the amplitude of self and reconvert
@@ -106,5 +107,17 @@ class KNum:
       return ray
     return f"{self._r:g}{ray}"
 
-
-    
+# Constants
+ZERO = KNum(0, 0)
+e = KNum(1, 0)
+η = KNum(1, pi/3)
+j = KNum(1, pi/2)
+μ = KNum(1, pi * 2/3)
+q = KNum(1, pi)
+qη = KNum(1, pi * 4/3) 
+jq = KNum(1, pi * 3/2) 
+qμ = KNum(1, pi * 5/3) 
+p = KNum(1, pi * 2)
+pη = KNum(1, pi * 7/3) 
+jp = KNum(1, pi * 5/2) 
+pμ = KNum(1, pi * 8/3) 

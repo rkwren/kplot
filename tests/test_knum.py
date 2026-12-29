@@ -1,8 +1,7 @@
 from math import pi
 import pytest
-from kplot._knum import KNum
+from kplot._knum import KNum, e, q, p, j
 
-e, q, p = KNum(1, 0), KNum(1, pi), KNum(1, 2 * pi)
 
 def close(x, y):
     return (x._r, x._t) == pytest.approx((y._r, y._t))
@@ -32,3 +31,19 @@ def test_repr():
 def test_add_number():
     assert close(e + 1, 2 * e)
     assert close(1 + e, 2 * e)
+
+
+def test_not_associative():
+    assert close((p + e) + q, q)
+    assert close(p + (e + q), p)
+
+
+def test_unit_relations():
+    assert close(q * e, q)
+    assert close(q * q, p)
+    assert close(j * j, q)
+
+
+def test_distributive():
+    a, x, y = KNum(2, 1), KNum(3, 0.5), KNum(1, 2)
+    assert close(a * (x + y), a * x + a * y)
