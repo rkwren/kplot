@@ -93,7 +93,9 @@ def _add_colorbar_abs(cax, abs_step_factor: float = 0):
     # abs colorbar; use the actual (grey) lightness values of the plot
     s = np.linspace(0.0, 1.0, _COLORBAR_SAMPLES)
     r = scale_abs_inv(s)
-    r = np.real(quantize(r[:, None].astype(complex), abs_step_factor=abs_step_factor))
+    z = KNUM_NP_INIT(r[:, None], 0.0)
+    z = quantize(z, abs_step_factor=abs_step_factor)
+    r = np.vectorize(lambda k: k._r, otypes=[float])(z)
     greys = get_srgb1(r[:, 0], saturation_adjustment=0.0, is_knum=False)
     greys = np.pad(greys, ((0, 0), (0, 1)), constant_values=1.0)
     norm = colors.Normalize(vmin=0, vmax=1)

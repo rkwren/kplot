@@ -36,6 +36,10 @@ _MIN_GRADIENT = 1.0e-6
 _K_ANGLE = np.vectorize(lambda k: k._t, otypes=[float])
 _K_ABS = np.vectorize(lambda k: k._r, otypes=[float])
 
+# normalises a 3pi angle
+def _signed_angle(t):
+    return (t + 1.5*np.pi) % (3*np.pi) - 1.5*np.pi
+
 def _max_abs_neighbor_diff(d: np.ndarray, axis: int) -> np.ndarray:
     # differences between neighbors along axis, assigned to both adjacent pixels
     # (the larger one wins), so that the array keeps its shape
@@ -110,12 +114,17 @@ def _gradients(
             u = np.log(_K_ABS(fz)) / np.log(abs_step_factor)
             du = _grad_mag(_axis_diffs(lambda a: np.diff(a, axis=0), u), u.shape)
         if num_arg_steps:
-            # angle differences via quotients: no jumps at the branch cut
             dv = (
                 num_arg_steps
-                / (2 * np.pi)
+                / (3 * np.pi)
                 * _grad_mag(
-                    _axis_diffs(lambda a: _K_ANGLE(a[1:] / a[:-1]), fz), fz.shape
+                    _axis_diffs(
+                        lambda a: _signed_angle(
+                            _K_ANGLE(a[1:] / a[:-1])
+                        ),
+                        fz
+                    ),
+                    fz.shape
                 )
             )
     return du, dv
@@ -139,7 +148,7 @@ def _quantize_values(
             absval = abs_step_factor ** _soft_stair(u, du)
 
         if num_arg_steps:
-            scale = num_arg_steps / (2 * np.pi)
+            scale = num_arg_steps / (3 * np.pi)
             angle = _soft_stair(angle * scale, dv) / scale
 
         out = KNUM_NP_INIT(absval, angle)

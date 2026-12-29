@@ -5,7 +5,7 @@ import pytest
 import kplot
 from kplot._knum import INF, NAN, ZERO, KNum, e
 from kplot._main import _get_k_grid_for_image
-from kplot._quantize import quantize
+from kplot._quantize import quantize, _signed_angle
 
 Z = _get_k_grid_for_image((-2, 2, 400), (-2, 2, 400))
 
@@ -36,8 +36,8 @@ def test_abs_steps(factor):
 def test_arg_steps(n):
     q = quantize(Z, num_arg_steps=n)
     assert np.allclose(K_ABS(q), K_ABS(Z))
-    v = K_ANGLE(Z) / (2 * np.pi) * n
-    vq = K_ANGLE(q) / (2 * np.pi) * n
+    v = K_ANGLE(Z) / (3 * np.pi) * n
+    vq = K_ANGLE(q) / (3 * np.pi) * n
     dist = np.abs(v - np.round(v))
     inner = (dist > 0.1) & (K_ABS(Z) > 0.5)
     # sector centers (mod n)
@@ -67,12 +67,17 @@ def test_constant():
 
 
 def test_dense_steps_fade_out():
-    # exp(1/z) near 0: steps would be much denser than a pixel -> unquantized
-    fz = np.vectorize(lambda k: KNum(1, 1/k._t) if k._t != 0 else NAN)(Z)
-    q = quantize(fz, num_arg_steps=16, abs_step_factor=3)
+    # fz = c(1/z): concentric bands become denser towards zero
+    fz = np.vectorize(
+        lambda k: KNum(1, np.pi / k._r)
+        if k._r != 0 else NAN
+    )(Z)
+    q = quantize(fz, num_arg_steps=16)
     near = (K_ABS(Z) < 0.02) & K_ISFINITE(fz)
-    print(K_ANGLE(q[near]) - K_ANGLE(fz[near]))
-    assert np.all(np.isclose(K_ANGLE(q[near]), K_ANGLE(fz[near])))
+    difference = _signed_angle(
+        K_ANGLE(q[near]) - K_ANGLE(fz[near])
+    )
+    assert np.allclose(difference, 0)
 
 
 @pytest.mark.parametrize(
