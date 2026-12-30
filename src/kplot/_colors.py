@@ -5,42 +5,55 @@ from typing import Callable
 import numpy as np
 from numpy.typing import ArrayLike
 
-from kplot._knum import KNum
-
 # Lightness: |f| -> s in [0, 1]
 # -----------------------------
 # The scaling is fixed (no parameters) so that plots of different functions are
 # directly comparable: the same lightness always means the same |f|. It is
 #
-#   s = σ(asinh(ln(r) / 2)),   σ(t) = 1 / (1 + exp(-t)),
+#   s = 1/2 + x / (2 (4 + |x|)),   x = ln(r),
 #
-# or, equivalently, the classical r / (r + 1) applied to a log-compressed r,
+# or, equivalently,
 #
-#   s = w / (w + 1),   w = y + sqrt(1 + y²),   y = ln(r) / 2.
+#   s = 2 / (4 - ln(r))       for r <= 1,
+#   s = 1 - 2 / (4 + ln(r))   for r >= 1.
 #
 # Properties:
 #
 #  * s(1/r) = 1 - s(r), so the inverse of a function is exactly as light as the
 #    original function is dark. s(1) = 1/2.
 #
-#  * Near r = 1, w ≈ r^(1/2), so the scaling behaves like r^a / (r^a + 1) with
+#  * Near r = 1, the slope is ds/dx = 1/8, the same as for r^a / (r^a + 1) with
 #    a = 1/2.
 #
-#  * Far from r = 1, w only grows like ln(r), so the tails are fat:
-#    1 - s ~ 1 / |ln r| instead of 1 - s ~ r^(-a). Lightness keeps changing over many
-#    orders of magnitude, and pure black / pure white (in 8-bit sRGB) are effectively
-#    reserved for exactly 0 / infinity; the first pure-black pixel appears at
-#    |f| ≈ 1e-175, the first pure-white one at |f| ≈ 1e204.
+#  * The tails are fat: 1 - s ~ 2 / ln(r) instead of 1 - s ~ r^(-a). Lightness keeps
+#    changing over the entire range of double precision, and pure black / pure white
+#    (in 8-bit sRGB) are reserved for exactly 0 / infinity.
 #
-#  * There is no sharp knee in the curve; steeper slopes at r = 1 combined with fat
-#    tails lead to visible edges around |f| = 1.
+#  * It is one end of the family
+#
+#      s = 1/2 + x / (2 (4 - b + sqrt(b^2 + x^2))),   0 <= b <= 4,
+#
+#    all members of which have the same slope at r = 1. The smaller b, the fatter the
+#    tails. An earlier version used b = 2, whose dark and light regions are harder to
+#    read, e.g., for the gamma function. For b = 0, the second derivative jumps at
+#    r = 1; this is not visible in plots.
 #
 # s is mapped to the toe-corrected OKLab lightness L_r (Ottosson,
 # <https://bottosson.github.io/posts/colorpicker/#intermission---a-new-lightness-estimate-for-oklab>),
 # which is closer to perceived lightness than OKLab's L, in particular for dark
 # colors, via L_r = s^p with p = ln(0.6) / ln(0.5). This keeps 0 -> black and
-# infinity -> white, but puts |f| = 1 at L_r = 0.6 instead of 0.5: colors are a bit
-# lighter, which helps the warm hues (orange, yellow) that look brown/olive when dark.
+# infinity -> white, but puts |f| = 1 at L_r = 0.6 instead of 0.5. Two reasons:
+#
+#  * L_r is made to match CIELAB's L*, and L* = 50 looks darker than halfway between
+#    black and white according to CIECAM16. With this p, the CIECAM16 lightness J of
+#    the greys (average surround, mid-grey background, Y_b = 20) is almost exactly
+#    100 s: they differ by less than 3, most around s = 0.07, where the greys are
+#    slightly lighter than J = 100 s. In particular, |f| = 1 is at J = 50, so the
+#    symmetry s(1/r) = 1 - s(r) approximately carries over to J. (On a white
+#    background, J is lower, e.g., 41 at |f| = 1.)
+#
+#  * Colors are a bit lighter, which helps the warm hues (orange, yellow) that look
+#    brown/olive when dark.
 #
 # Hue: arg -> hue
 # ---------------
@@ -48,19 +61,34 @@ from kplot._knum import KNum
 # conventional direction red -> yellow -> green -> cyan -> blue -> magenta, so
 # +i is yellow-olive, -1 teal, -i violet.
 #
-# Two small periodic corrections, tabulated at 64 equidistant arguments in [-pi, pi)
-# and fitted on the circle |f| = 1 (with colour-science's CAM16 and Hellwig 2022
-# models, average surround):
+# The argument is simply added to the hue. OKLab's hue circle is not perfectly even:
+# measured in CAM16-UCS, the speed of color change on |f| = 1 varies between 0.88 and
+# 1.07 times its mean. This is hardly visible in plots and not worth a correction
+# table.
 #
-#  * _HUE_CORRECTION makes neighboring arguments equally far apart in CAM16-UCS
-#    (even "speed" of color change); arg 0 is not moved.
+# Equal luminance across hues
+# ---------------------------
+# At a given |f|, all hues get the same relative luminance Y as the grey of that
+# lightness: each color is scaled in linear light (XYZ) by Y_grey / Y. Since OKLab is
+# homogeneous (scaling XYZ by t scales L, a, b by t^(1/3)), this keeps the OKLab hue
+# exactly and changes L and chroma by at most ~2%.
 #
-#  * _LIGHTNESS_CORRECTION is added to OKLab L such that all hues have the same
-#    perceived lightness (Hellwig 2022 J_HK, which includes the Helmholtz-Kohlrausch
-#    effect). It is scaled with the chroma, so it vanishes for black, white, and grey.
-#
-# Both are linearly interpolated (and not a smooth fit) since they have kinks where
-# the color circle touches the sRGB gamut.
+# Why luminance and not perceived lightness: An earlier version instead equalized
+# Hellwig 2022 J_HK, which includes the Helmholtz-Kohlrausch effect (saturated blues
+# and magentas look brighter than a grey of the same luminance). That makes large
+# areas of equal |f| look equally light, but it does so by lowering the luminance of
+# blue/violet and raising that of yellow/green. The visual system locates small
+# features (dots, edges) mostly with its luminance channel, though, whose spatial
+# resolution is much higher than that of the color channels that carry the H-K
+# effect. Around a zero (or pole) of a function that is real on the real axis, one
+# side of the axis gets the yellow/green half of the hue circle and the other side
+# the blue/violet half, and which side is which alternates from one zero to the
+# next. With the J_HK correction, the dark (light) dots of zeros (poles) on the real
+# axis were visibly pulled toward the lower-luminance side and appeared to jiggle up
+# and down along the axis, e.g., for sin(2 pi z) or the Hurwitz zeta function.
+# Equal luminance puts them back on the axis. The price is a slight (Hellwig J_HK
+# spread ~7 instead of ~0 at |f| = 1) Helmholtz-Kohlrausch unevenness of large areas:
+# blue/teal regions look a little lighter than yellow/olive ones of the same |f|.
 
 
 def scale_abs(r: ArrayLike) -> np.ndarray:
@@ -72,15 +100,16 @@ def scale_abs(r: ArrayLike) -> np.ndarray:
 
 def scale_log_abs(x: ArrayLike) -> np.ndarray:
     """scale_abs(exp(x)); also for |f| beyond the floating point range."""
-    # σ(t) = (1 + tanh(t / 2)) / 2 is numerically stable for all t
-    return 0.5 * (1.0 + np.tanh(0.5 * np.arcsinh(0.5 * np.asarray(x, dtype=float))))
+    x = np.asarray(x, dtype=float)
+    # x / (2 (4 + |x|)), written such that x = +-inf works
+    return 0.5 + np.sign(x) * (0.5 - 2.0 / (4.0 + np.abs(x)))
 
 
 def scale_abs_inv(s: ArrayLike) -> np.ndarray:
     """Inverse of scale_abs."""
-    s = np.asarray(s, dtype=float)
+    t = 2.0 * np.asarray(s, dtype=float) - 1.0
     with np.errstate(divide="ignore", over="ignore"):
-        return np.exp(2.0 * np.sinh(np.log(s / (1.0 - s))))
+        return np.exp(4.0 * t / (1.0 - np.abs(t)))
 
 
 def _toe_inv(lr: np.ndarray) -> np.ndarray:
@@ -105,31 +134,6 @@ def srgb1_grey(lr: ArrayLike) -> np.ndarray:
     lr = np.asarray(lr, dtype=float)
     lab = np.array([_toe_inv(lr), np.zeros_like(lr), np.zeros_like(lr)])
     return xyz100_to_srgb1(oklab_to_xyz100(lab))[1]
-
-
-_CORRECTION_T = np.linspace(-np.pi, np.pi, 64, endpoint=False)
-# fmt: off
-_HUE_CORRECTION = np.array([
-    -0.02465, -0.02903, -0.03468, -0.04063, -0.04675, -0.05295, -0.05916, -0.06529,
-    -0.07127, -0.07703, -0.08252, -0.08773, -0.09264, -0.09729, -0.10168, -0.10576,
-    -0.10945, -0.11262, -0.11507, -0.11656, -0.11683, -0.11558, -0.11255, -0.10750,
-    -0.10029, -0.09089, -0.07945, -0.06635, -0.05216, -0.03765, -0.02365, -0.01091,
-    +0.00000, +0.00881, +0.01552, +0.02035, +0.02366, +0.02587, +0.02742, +0.02865,
-    +0.02983, +0.03110, +0.03245, +0.03378, +0.03490, +0.03558, +0.03565, +0.03495,
-    +0.03343, +0.03109, +0.02798, +0.02421, +0.01994, +0.01538, +0.01076, +0.00629,
-    +0.00215, -0.00153, -0.00476, -0.00766, -0.01044, -0.01334, -0.01720, -0.02150,
-])
-_LIGHTNESS_CORRECTION = np.array([
-    -0.02474, -0.02335, -0.02193, -0.02060, -0.01949, -0.01869, -0.01820, -0.01794,
-    -0.01782, -0.01773, -0.01753, -0.01716, -0.01654, -0.01565, -0.01450, -0.01312,
-    -0.01154, -0.00981, -0.00799, -0.00613, -0.00428, -0.00249, -0.00079, +0.00078,
-    +0.00220, +0.00348, +0.00465, +0.00574, +0.00683, +0.00798, +0.00926, +0.01072,
-    +0.01238, +0.01426, +0.01631, +0.01850, +0.02076, +0.02299, +0.02508, +0.02693,
-    +0.02843, +0.02950, +0.03008, +0.03015, +0.02970, +0.02872, +0.02721, +0.02518,
-    +0.02261, +0.01950, +0.01587, +0.01175, +0.00724, +0.00245, -0.00246, -0.00733,
-    -0.01197, -0.01619, -0.01980, -0.02267, -0.02468, -0.02589, -0.02637, -0.02593,
-])
-# fmt: on
 
 
 def get_srgb1(
@@ -157,20 +161,12 @@ def get_srgb1(
     r0 = 0.08499547839164734
     r0 *= saturation_adjustment
 
-    hue = (
-        angle
-        + np.interp(angle, _CORRECTION_T, _HUE_CORRECTION, period=2 * np.pi) #period is 2pi its already rescaled
-        + _HUE_OFFSET
-    )
+    hue = angle + _HUE_OFFSET
     # Map (r, angle) to a point in the color space; bicone mapping similar to what
     # HSL looks like <https://en.wikipedia.org/wiki/HSL_and_HSV>.
     chroma_weight = 1.0 - 2.0 * abs(absval_scaled - 0.5)
     rd = r0 * chroma_weight
-    lightness = _toe_inv(lightness_r(absval_scaled)) + (
-        chroma_weight
-        * (saturation_adjustment / 1.28)
-        * np.interp(angle, _CORRECTION_T, _LIGHTNESS_CORRECTION, period=2 * np.pi)
-    )
+    lightness = _toe_inv(lightness_r(absval_scaled))
     ok_coords = np.array(
         [
             lightness,
@@ -178,7 +174,7 @@ def get_srgb1(
             rd * np.sin(hue),
         ]
     )
-    xyz100 = oklab_to_xyz100(ok_coords)
+    xyz100 = _equal_luminance(oklab_to_xyz100(ok_coords), lightness)
     srgb1 = xyz100_to_srgb1(xyz100)
 
     return np.moveaxis(srgb1, 0, -1)
@@ -199,6 +195,15 @@ _OKLAB_M2 = np.array([
 # fmt: on
 _OKLAB_M1_INV = np.linalg.inv(_OKLAB_M1)
 _OKLAB_M2_INV = np.linalg.inv(_OKLAB_M2)
+
+
+def _equal_luminance(xyz100: np.ndarray, L0: ArrayLike) -> np.ndarray:
+    """Scale the colors xyz100 to the luminance of the OKLab grey (L0, 0, 0)."""
+    # OKLab is normalized such that the grey of lightness L has Y = 100 L^3
+    y_grey = 100.0 * np.asarray(L0) ** 3
+    with np.errstate(divide="ignore", invalid="ignore"):
+        # Y == 0 only for black, which needs no scaling
+        return xyz100 * np.where(xyz100[1] > 0, y_grey / xyz100[1], 1.0)
 
 
 def _xyz100_to_srgb_linear_matrix() -> np.ndarray:

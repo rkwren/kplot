@@ -8,7 +8,7 @@ import numpy as np
 from matplotlib import cm, colors
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 
-from ._knum import KNum
+from ._knum import KNUM_NP_INIT, KNum
 from ._colors import get_srgb1, scale_abs_inv, scale_log_abs
 from ._quantize import _check, quantize
 
@@ -29,7 +29,7 @@ def _get_k_grid_for_image(
     R = np.hypot(X, Y)
     A = np.arctan2(Y, X) % (2 * np.pi) * (3/2)
 
-    return np.frompyfunc(KNum, 2, 1)(R, A)
+    return KNUM_NP_INIT(R, A)
 
 
 def _plot_colors(
@@ -67,7 +67,7 @@ _COLORBAR_SAMPLES = 512
 def _add_colorbar_arg(cax, saturation_adjustment: float, num_arg_steps: int = 0):
     # arg colorbar
     # create new colormap
-    z = np.frompyfunc(KNum, 2, 1)(np.ones(_COLORBAR_SAMPLES), np.linspace(0, 3*np.pi, _COLORBAR_SAMPLES))
+    z = KNUM_NP_INIT(np.ones(_COLORBAR_SAMPLES), np.linspace(0, 3*np.pi, _COLORBAR_SAMPLES))
     z = quantize(z[:, None], num_arg_steps=num_arg_steps)[:, 0]
     rgb_vals = get_srgb1(
         z,
@@ -93,7 +93,9 @@ def _add_colorbar_abs(cax, abs_step_factor: float = 0):
     # abs colorbar; use the actual (grey) lightness values of the plot
     s = np.linspace(0.0, 1.0, _COLORBAR_SAMPLES)
     r = scale_abs_inv(s)
-    r = np.real(quantize(r[:, None].astype(complex), abs_step_factor=abs_step_factor))
+    z = KNUM_NP_INIT(r[:, None], 0.0)
+    z = quantize(z, abs_step_factor=abs_step_factor)
+    r = np.vectorize(lambda k: k._r, otypes=[float])(z)
     greys = get_srgb1(r[:, 0], saturation_adjustment=0.0, is_knum=False)
     greys = np.pad(greys, ((0, 0), (0, 1)), constant_values=1.0)
     norm = colors.Normalize(vmin=0, vmax=1)
@@ -135,13 +137,13 @@ def _get_points_of_intersection(slope: float, xspec: Tuple[float, float], yspec:
 
     output = [None, None, None, None]
 
-    if xmin < top_intercept < xmax:
+    if xmin <= top_intercept <= xmax:
         output[0] = (top_intercept, ymax)
     if ymin <= right_intercept <= ymax:
         output[1] = (xmax, right_intercept)
     if xmin <= bottom_intercept <= xmax:
         output[2] = (bottom_intercept, ymin)
-    if ymin < left_intercept < ymax:
+    if ymin <= left_intercept <= ymax:
         output[3] = (xmin, left_intercept)
 
     return output
@@ -171,11 +173,7 @@ def _add_axis_lines(ax, xspec: Tuple[float, float, int], yspec: Tuple[float, flo
     for (slope, xbound, ybound) in specs:
         points = _get_points_of_intersection(slope, xbound, ybound)
         if any(points):
-            print(points)
-            # Bottom or right intersection point, should only be one of the two
-            bottom = points[1] or points[2]
-            # Top or left intersection point, should only be one of the two
-            top = points[0] or points[3]
+            bottom, top = list(set(points) - {None})
             ax.plot(
                 [bottom[0], top[0]],
                 [bottom[1], top[1]],
