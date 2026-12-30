@@ -48,7 +48,7 @@ class KNum:
 
   def __mul__(self, other) -> Self:
     if isinstance(other, int) or isinstance(other, float):
-      return self * KNum._interal_from_num(other)
+      return KNum(self._r * other, self._t)
     if isinstance(other, KNum):
       return KNum(self._r * other._r, self._t + other._t)
     return NotImplemented
@@ -61,7 +61,7 @@ class KNum:
 
   def __truediv__(self, other) -> Self:
     if isinstance(other, int) or isinstance(other, float):
-      return self / KNum._interal_from_num(other)
+      return KNum(np.divide(self._r, other), self._t)
     if isinstance(other, KNum):
       return KNum(np.divide(self._r, other._r), self._t - other._t)
     return NotImplemented
@@ -84,7 +84,7 @@ class KNum:
 
   def __add__(self, other) -> Self:
     if isinstance(other, int) or isinstance(other, float):  # handle unspecified values as e-ray
-      return self + KNum._interal_from_num(other)
+      return KNum(self._r + other, self._t)
     if isinstance(other, KNum):
       diff = self._angle_dif(other)
       if abs(diff) < pi:
@@ -96,11 +96,6 @@ class KNum:
         return KNum(self._r - other._r, self._t)
       return KNum(other._r - self._r, other._t)
     return NotImplemented
-
-  def _interal_from_num(val) -> Self:
-    """Gives e*val if val is positive and q*val if it is negative"""
-    return KNum(abs(val), 0 if val >= 0 else pi)
-
 
   def __radd__(self, other) -> Self:
     return self + other

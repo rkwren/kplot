@@ -16,8 +16,8 @@ def test_division():
     assert close(p / q, q)
     assert close(e / q, p)
     assert close(q / 2, KNum(0.5, pi))
-    assert close(q / -2, q / (2*q))
-    assert not close(q / -2, q / (2*jq))
+    assert close(q / -2, q / (2*jq))
+    assert not close(q / -2, q / (2*q))
 
 # update div tests to use new np handling
 def test_division_by_zero():
@@ -43,9 +43,9 @@ def test_add_number():
     assert close(1 + e, 2 * e)
 
     # Test negatives
-    assert close(-2 + e, q)
-    assert close(e + -2, q)
-    assert not close(e + -2, e + KNum(-2, 0))
+    assert close(-2 + e, jq)
+    assert close(e + -2, jq)
+    assert not close(e + -2, q)
 
 
 def test_add_cases():
