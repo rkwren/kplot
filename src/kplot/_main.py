@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 from typing import Callable, List, Tuple
-from math import pi
 
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import cm, colors
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 
-from ._knum import KNUM_NP_INIT, KNum
 from ._colors import get_srgb1, scale_abs_inv, scale_log_abs
+from ._knum import KNUM_NP_INIT, KNum
 from ._quantize import _check, quantize
+
 
 def _get_k_grid_for_image(
     xspec: Tuple[float, float, int], yspec: Tuple[float, float, int]
@@ -27,7 +27,7 @@ def _get_k_grid_for_image(
     X, Y = np.meshgrid(x, y)
 
     R = np.hypot(X, Y)
-    A = np.arctan2(Y, X) % (2 * np.pi) * (3/2)
+    A = np.arctan2(Y, X) % (2 * np.pi) * (3 / 2)
 
     return KNUM_NP_INIT(R, A)
 
@@ -67,7 +67,9 @@ _COLORBAR_SAMPLES = 512
 def _add_colorbar_arg(cax, saturation_adjustment: float, num_arg_steps: int = 0):
     # arg colorbar
     # create new colormap
-    z = KNUM_NP_INIT(np.ones(_COLORBAR_SAMPLES), np.linspace(0, 3*np.pi, _COLORBAR_SAMPLES))
+    z = KNUM_NP_INIT(
+        np.ones(_COLORBAR_SAMPLES), np.linspace(0, 3 * np.pi, _COLORBAR_SAMPLES)
+    )
     z = quantize(z[:, None], num_arg_steps=num_arg_steps)[:, 0]
     rgb_vals = get_srgb1(
         z,
@@ -77,16 +79,14 @@ def _add_colorbar_arg(cax, saturation_adjustment: float, num_arg_steps: int = 0)
     rgba_vals = np.pad(rgb_vals, ((0, 0), (0, 1)), constant_values=1.0)
     newcmp = colors.ListedColormap(rgba_vals)
     #
-    norm = colors.Normalize(vmin=0, vmax=3*np.pi)
+    norm = colors.Normalize(vmin=0, vmax=3 * np.pi)
 
     cb1 = plt.colorbar(cm.ScalarMappable(norm=norm, cmap=newcmp), cax=cax)
 
     cb1.set_label("arg", rotation=0, ha="center", va="top")
     cb1.ax.yaxis.set_label_coords(0.5, -0.03)
-    cb1.set_ticks([0, np.pi, 2*np.pi, 3*np.pi])
-    cb1.set_ticklabels(
-        ["$0$", r"$\pi$", r"$2\pi$", r"$3\pi$"]
-    )
+    cb1.set_ticks([0, np.pi, 2 * np.pi, 3 * np.pi])
+    cb1.set_ticklabels(["$0$", r"$\pi$", r"$2\pi$", r"$3\pi$"])
 
 
 def _add_colorbar_abs(cax, abs_step_factor: float = 0):
@@ -120,9 +120,13 @@ def _add_colorbar_abs(cax, abs_step_factor: float = 0):
         labels = ["$1$"]
     cb0.set_ticklabels(["$0$", *labels, "$\\infty$"])
 
+
 type _IntersectPoint = Tuple[float, float] | None
 
-def _get_points_of_intersection(slope: float, xspec: Tuple[float, float], yspec: Tuple[float, float]) -> List[_IntersectPoint, _IntersectPoint, _IntersectPoint, _IntersectPoint]:
+
+def _get_points_of_intersection(
+    slope: float, xspec: Tuple[float, float], yspec: Tuple[float, float]
+) -> List[_IntersectPoint, _IntersectPoint, _IntersectPoint, _IntersectPoint]:
     """
     Gets the points of intersection between a box given the specifications and a line with slope mx+b.
 
@@ -130,10 +134,10 @@ def _get_points_of_intersection(slope: float, xspec: Tuple[float, float], yspec:
     """
     xmin, xmax = xspec
     ymin, ymax = yspec
-    bottom_intercept = ymin/slope
-    left_intercept = xmin*slope
-    top_intercept = ymax/slope
-    right_intercept = xmax*slope
+    bottom_intercept = ymin / slope
+    left_intercept = xmin * slope
+    top_intercept = ymax / slope
+    right_intercept = xmax * slope
 
     output = [None, None, None, None]
 
@@ -148,7 +152,10 @@ def _get_points_of_intersection(slope: float, xspec: Tuple[float, float], yspec:
 
     return output
 
-def _add_axis_lines(ax, xspec: Tuple[float, float, int], yspec: Tuple[float, float, int]):
+
+def _add_axis_lines(
+    ax, xspec: Tuple[float, float, int], yspec: Tuple[float, float, int]
+):
     # This is the slope of both of the q and p lines
     SQRT_3 = 1.7320508
 
@@ -160,17 +167,25 @@ def _add_axis_lines(ax, xspec: Tuple[float, float, int], yspec: Tuple[float, flo
             [min(max(xmin, 0), xmax), xmax],
             [0, 0],
             color="grey",
-            alpha=0.45,  
+            alpha=0.45,
             linewidth=1,
-            zorder=10,   
+            zorder=10,
         )
 
     # q and p lines
     specs = (
-        (-SQRT_3, (xmin, min(0, xmax)), (max(0, ymin), ymax)), # The slope for q is -SQRT_3 and it is only in the 2nd quad
-        (SQRT_3, (xmin, min(0, xmax)), (ymin, min(0, ymax))) # The slope for p is SQRT_3 and it is only in the 3rd quad
+        (
+            -SQRT_3,
+            (xmin, min(0, xmax)),
+            (max(0, ymin), ymax),
+        ),  # The slope for q is -SQRT_3 and it is only in the 2nd quad
+        (
+            SQRT_3,
+            (xmin, min(0, xmax)),
+            (ymin, min(0, ymax)),
+        ),  # The slope for p is SQRT_3 and it is only in the 3rd quad
     )
-    for (slope, xbound, ybound) in specs:
+    for slope, xbound, ybound in specs:
         points = _get_points_of_intersection(slope, xbound, ybound)
         if any(points):
             bottom, top = list(set(points) - {None})
@@ -178,11 +193,11 @@ def _add_axis_lines(ax, xspec: Tuple[float, float, int], yspec: Tuple[float, flo
                 [bottom[0], top[0]],
                 [bottom[1], top[1]],
                 color="grey",
-                alpha=0.45,  
+                alpha=0.45,
                 linewidth=1,
-                zorder=10,   
+                zorder=10,
             )
-    
+
 
 def _power_label(base: float, k: int) -> str:
     """base**k for k in {-1, 0, 1}, e.g., 1/2, 1, 2, or 10^{-10}, 1, 10^{10}."""
@@ -198,10 +213,13 @@ def _to_knum(value) -> KNum:
     # pos real values are the e-ray: 2 -> 2e
     return value if isinstance(value, KNum) else KNum(float(value), 0)
 
+
 def _evaluate(f: Callable[[np.ndarray], np.ndarray], Z: np.ndarray) -> np.ndarray:
     # always pass a flat vector, makes it easier for f(); broadcast so that functions
     # returning a scalar (constants) work, too
-    fz = np.asarray(f(Z.ravel()), dtype=object) #object type needed to handle non-numpy KNum
+    fz = np.asarray(
+        f(Z.ravel()), dtype=object
+    )  # object type needed to handle non-numpy KNum
     convert_all_fz = np.frompyfunc(_to_knum, 1, 1)
     fz = convert_all_fz(fz)
     return np.broadcast_to(fz, (Z.size,)).reshape(Z.shape)
@@ -290,5 +308,5 @@ def _plot(
 
     if add_axes_rays:
         _add_axis_lines(ax, xspec, yspec)
-    
+
     return plt

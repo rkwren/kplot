@@ -5,13 +5,14 @@ import pytest
 import kplot
 from kplot._knum import INF, NAN, ZERO, KNum, e
 from kplot._main import _get_k_grid_for_image
-from kplot._quantize import quantize, _signed_angle
+from kplot._quantize import _signed_angle, quantize
 
 Z = _get_k_grid_for_image((-2, 2, 400), (-2, 2, 400))
 
 K_ABS = np.vectorize(lambda k: k._r)
 K_ANGLE = np.vectorize(lambda k: k._t)
 K_ISFINITE = np.vectorize(lambda k: k.isfinite())
+
 
 def test_off_is_identity():
     assert quantize(Z) is Z
@@ -68,15 +69,10 @@ def test_constant():
 
 def test_dense_steps_fade_out():
     # fz = c(1/z): concentric bands become denser towards zero
-    fz = np.vectorize(
-        lambda k: KNum(1, np.pi / k._r)
-        if k._r != 0 else NAN
-    )(Z)
+    fz = np.vectorize(lambda k: KNum(1, np.pi / k._r) if k._r != 0 else NAN)(Z)
     q = quantize(fz, num_arg_steps=16)
     near = (K_ABS(Z) < 0.02) & K_ISFINITE(fz)
-    difference = _signed_angle(
-        K_ANGLE(q[near]) - K_ANGLE(fz[near])
-    )
+    difference = _signed_angle(K_ANGLE(q[near]) - K_ANGLE(fz[near]))
     assert np.allclose(difference, 0)
 
 
@@ -115,8 +111,10 @@ def test_plot_and_colorbars():
     labels = [t.get_text() for t in ax_abs.get_yticklabels()]
     assert labels == ["$0$", "$\\frac{1}{2}$", "$1$", "$2$", "$\\infty$"]
 
+
 def _pow3(z):
     return z**3
+
 
 def test_colorbars_unquantized():
     plt.figure()
