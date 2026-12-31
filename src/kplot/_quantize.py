@@ -22,7 +22,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import ArrayLike
 
-from kplot._knum import KNUM_NP_INIT, NAN, ZERO
+from kplot._knum import KNUM_NP_INIT
 
 # Quantization is fully applied where a step is wider than 1 / _FADE[0] pixels and
 # fully off where it is narrower than 1 / _FADE[1] pixels.
@@ -36,9 +36,11 @@ _MIN_GRADIENT = 1.0e-6
 _K_ANGLE = np.vectorize(lambda k: k._t, otypes=[float])
 _K_ABS = np.vectorize(lambda k: k._r, otypes=[float])
 
+
 # normalises a 3pi angle
 def _signed_angle(t):
-    return (t + 1.5*np.pi) % (3*np.pi) - 1.5*np.pi
+    return (t + 1.5 * np.pi) % (3 * np.pi) - 1.5 * np.pi
+
 
 def _max_abs_neighbor_diff(d: np.ndarray, axis: int) -> np.ndarray:
     # differences between neighbors along axis, assigned to both adjacent pixels
@@ -118,13 +120,8 @@ def _gradients(
                 num_arg_steps
                 / (3 * np.pi)
                 * _grad_mag(
-                    _axis_diffs(
-                        lambda a: _signed_angle(
-                            _K_ANGLE(a[1:] / a[:-1])
-                        ),
-                        fz
-                    ),
-                    fz.shape
+                    _axis_diffs(lambda a: _signed_angle(_K_ANGLE(a[1:] / a[:-1])), fz),
+                    fz.shape,
                 )
             )
     return du, dv

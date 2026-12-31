@@ -2,6 +2,7 @@ import numpy as np
 
 import kplot
 
+
 def test_basic():
     def f(z):
         return z**3

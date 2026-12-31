@@ -140,12 +140,12 @@ def get_srgb1(
     z: ArrayLike,
     abs_scaling: Callable[[np.ndarray], np.ndarray] | None = None,
     saturation_adjustment: float = 1.28,
-    is_knum: bool = True
+    is_knum: bool = True,
 ) -> np.ndarray:
     z = np.asarray(z)
 
     if is_knum:
-        angle = np.vectorize(lambda k: k._t)(z) * (2/3)
+        angle = np.vectorize(lambda k: k._t)(z) * (2 / 3)
         absval = np.vectorize(lambda k: k._r)(z)
     else:
         angle = np.angle(z)

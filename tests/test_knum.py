@@ -1,7 +1,9 @@
 from math import inf, pi
-import pytest
+
 import numpy as np
-from kplot._knum import INF, NAN, ZERO, KNum, e, q, p, j, jq
+import pytest
+
+from kplot._knum import INF, NAN, ZERO, KNum, e, j, jq, p, q
 
 
 def close(x, y):
@@ -16,8 +18,9 @@ def test_division():
     assert close(p / q, q)
     assert close(e / q, p)
     assert close(q / 2, KNum(0.5, pi))
-    assert close(q / -2, q / (2*jq))
-    assert not close(q / -2, q / (2*q))
+    assert close(q / -2, q / (2 * jq))
+    assert not close(q / -2, q / (2 * q))
+
 
 # update div tests to use new np handling
 def test_division_by_zero():
@@ -50,12 +53,12 @@ def test_add_number():
 
 def test_add_cases():
     # In the same sector, vector addition
-    assert close(e + j, KNum(2 ** 0.5, pi/4))
-    assert close(q + j, KNum(2 ** 0.5, 3 * pi/4))
+    assert close(e + j, KNum(2**0.5, pi / 4))
+    assert close(q + j, KNum(2**0.5, 3 * pi / 4))
 
     # In different sectors, bigger magnitude wins
     assert (q + e) == ZERO
-    assert close(2*jq + e, jq)
+    assert close(2 * jq + e, jq)
 
 
 def test_not_associative():

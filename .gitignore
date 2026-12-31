@@ -16,6 +16,5 @@ plots/
 experiments/
 article/
 !assets/*
-uv.lock
 /wikipedia/
 /tools/wikipedia_figures.py

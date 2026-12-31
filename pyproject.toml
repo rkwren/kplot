@@ -28,8 +28,6 @@ classifiers = [
   "Operating System :: OS Independent",
   "Programming Language :: Python",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
@@ -37,11 +35,12 @@ classifiers = [
   "Topic :: Scientific/Engineering",
   "Topic :: Scientific/Engineering :: Visualization",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = [
-    "matplotlib",
-    "numpy >= 1.20.0",
-    "pytest>=9.2.0",
+  "matplotlib",
+  "numpy >= 1.20.0",
+  "pytest>=9.2.0",
+  "ruff>=0.17.8",
 ]
 
 [project.optional-dependencies]
